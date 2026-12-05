@@ -346,9 +346,9 @@ function renderList(){
  const dupDevices = Object.keys(deviceCounts).filter(k=>deviceCounts[k]>1);
  let warn='';
  if(dupDevices.length){ warn='<p style="color:#b00;background:#ffecec;padding:8px;border-radius:8px">⚠️ 發現疑似代簽：有 '+dupDevices.length+' 台裝置簽了多人，請現場抽查。</p>'; }
- let h=warn+'<table><tr><th>姓名</th><th>學號</th><th>類型</th><th>狀態</th><th>時間</th><th>裝置</th></tr>';
+ let h=warn+'<table><tr><th>學號</th><th>姓名</th><th>類型</th><th>狀態</th><th>時間</th><th>裝置</th></tr>';
  records.forEach(r=>{ const dup = r.deviceId && deviceCounts[r.deviceId]>1 ? ' <span style="color:#fff;background:#d00;padding:2px 6px;border-radius:10px;font-size:11px">疑似代簽</span>' : ''; const stBadge = r.status==='遲到' ? '<span style="color:#fff;background:#d00;padding:2px 6px;border-radius:10px;font-size:11px">遲到</span>' : '<span style="color:#0a6;background:#e8f8ef;padding:2px 6px;border-radius:10px;font-size:11px">準時</span>';
- h+='<tr><td>'+r.name+'</td><td>'+r.id+'</td><td>'+(r.type==='checkin'?'簽到':'簽退')+'</td><td>'+stBadge+'</td><td>'+r.time+'</td><td>'+(r.deviceLabel||r.deviceId||'-')+dup+'</td></tr>'; });
+ h+='<tr><td>'+r.id+'</td><td>'+r.name+'</td><td>'+(r.type==='checkin'?'簽到':'簽退')+'</td><td>'+stBadge+'</td><td>'+r.time+'</td><td>'+(r.deviceLabel||r.deviceId||'-')+dup+'</td></tr>'; });
  h+='</table>'; // area 已在上方設定含未到名單
  // 未到名單：用全班名單扣掉已簽到
  const signedIds = new Set(records.filter(r=>r.type==='checkin').map(r=>String(r.id)));
@@ -358,7 +358,7 @@ function renderList(){
  else absentHtml += absent.map(([id,name])=> id+' '+name).join('、');
  absentHtml += '</div>';
  area.innerHTML = h+'</table>' + absentHtml;
- const csv = '課程,姓名,學號,類型,時間,裝置,狀態\n' + records.map(r=>[(r.course||currentClassName||'').replace(/,/g,' '),(r.name||'').replace(/,/g,' '),r.id||'',r.type==='checkin'?'簽到':'簽退',(r.time||'').replace(/,/g,' '),(r.deviceLabel||r.deviceId||'').replace(/,/g,' '),r.status||'準時'].join(',')).join('\n');
+ const csv = '課程,學號,姓名,類型,時間,裝置,狀態\n' + records.map(r=>[(r.course||currentClassName||'').replace(/,/g,' '),r.id||'',(r.name||'').replace(/,/g,' '),r.type==='checkin'?'簽到':'簽退',(r.time||'').replace(/,/g,' '),(r.deviceLabel||r.deviceId||'').replace(/,/g,' '),r.status||'準時'].join(',')).join('\n');
  document.getElementById('csvPreview').textContent=csv;
 }
 function exportCSV(){
