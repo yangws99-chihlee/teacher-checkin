@@ -292,12 +292,14 @@ function doCheckin(){
  let status = '準時';
  if(type==='checkin' && diffMin > LATE_MINUTES) status='遲到';
  const rec={id:id,name:finalName,email:email,type:type,time:new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}),course:currentClassName,room:'',teacher:'楊老師',deviceId:deviceId,deviceLabel:deviceLabel,session:currentSession};
- // 寫到 Google 試算表（共用資料庫）
+ // 防重複：只擋「同一場次」同一人重複簽，同一個人換一堂課（老師按了重新開始）就不擋
+ // 老師按「重新開始新一堂課」會產生新的 session，學生手機裡舊的 session 不算重複
+ var _dup = records.some(function(r){ return String(r.id)===String(rec.id) && r.type===rec.type && String(r.course)===String(rec.course) && String(r.session||'')===String(rec.session||''); });
+ if(_dup){ alert('你已經簽到過了，不用再簽一次！'); return; }
+ // 檢查通過才寫到 Google 試算表，之前是還沒檢查就先寫了，所以雲端會多出 4 筆，這次修好了
  if(USE_GAS){
    fetch(GAS_URL, {method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify(rec)}).catch(()=>{});
  }
- var _dup = records.some(function(r){ return String(r.id)===String(rec.id) && r.type===rec.type && String(r.course)===String(rec.course) && String(r.time||'').substring(0,10)===String(rec.time||'').substring(0,10); });
- if(_dup){ alert('你已經簽到過了，不用再簽一次！'); return; }
  records.push(rec); localStorage.setItem('chem_records', JSON.stringify(records));
  const s=document.getElementById('studentSuccess'); s.classList.remove('hidden');
  s.innerHTML='<h3>✅ '+(type==='checkin'?'簽到成功':'簽退成功')+'（'+status+'）</h3><p>'+name+'（'+id+'）<br>'+currentClassName+' / 楊老師<br>時間：'+rec.time+'</p><p class="muted">請將此畫面給老師看，或截圖留存。</p>';
@@ -318,7 +320,7 @@ function syncFromSheet(){
   fetch(GAS_URL+'?action=list').then(r=>r.json()).then(data=>{
     if(Array.isArray(data)){
       // 合併，不是覆蓋：試算表還沒寫進去的那筆，會被覆蓋掉不見，這就是上次學生不見的原因
-      var key = function(x){ var day=String(x.time||'').substring(0,10); return (x.course||'')+'|'+(x.id||'')+'|'+(x.type||'')+'|'+day; };
+      var key = function(x){ return (x.course||'')+'|'+(x.id||'')+'|'+(x.type||'')+'|'+(x.session||String(x.time||'').substring(0,10)); };
       var seen = {};
       records.forEach(function(x){ seen[key(x)] = true; });
       var added = 0;
