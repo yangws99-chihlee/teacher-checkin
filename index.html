@@ -296,6 +296,8 @@ function doCheckin(){
  if(USE_GAS){
    fetch(GAS_URL, {method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify(rec)}).catch(()=>{});
  }
+ var _dup = records.some(function(r){ return String(r.id)===String(rec.id) && r.type===rec.type && String(r.course)===String(rec.course) && String(r.time||'').substring(0,10)===String(rec.time||'').substring(0,10); });
+ if(_dup){ alert('你已經簽到過了，不用再簽一次！'); return; }
  records.push(rec); localStorage.setItem('chem_records', JSON.stringify(records));
  const s=document.getElementById('studentSuccess'); s.classList.remove('hidden');
  s.innerHTML='<h3>✅ '+(type==='checkin'?'簽到成功':'簽退成功')+'（'+status+'）</h3><p>'+name+'（'+id+'）<br>'+currentClassName+' / 楊老師<br>時間：'+rec.time+'</p><p class="muted">請將此畫面給老師看，或截圖留存。</p>';
@@ -316,7 +318,7 @@ function syncFromSheet(){
   fetch(GAS_URL+'?action=list').then(r=>r.json()).then(data=>{
     if(Array.isArray(data)){
       // 合併，不是覆蓋：試算表還沒寫進去的那筆，會被覆蓋掉不見，這就是上次學生不見的原因
-      var key = function(x){ return (x.id||'')+'|'+(x.type||'')+'|'+(x.time||''); };
+      var key = function(x){ var day=String(x.time||'').substring(0,10); return (x.course||'')+'|'+(x.id||'')+'|'+(x.type||'')+'|'+day; };
       var seen = {};
       records.forEach(function(x){ seen[key(x)] = true; });
       var added = 0;
