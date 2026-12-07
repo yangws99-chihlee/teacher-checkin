@@ -55,7 +55,7 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
 <label>請選擇班級（一定要先選，學生掃的 QR-Code 才會是這個班的）</label><select id="classSelect" onchange="setClass(this.value)"><option value="A">A 班：化學 - 週五班89</option><option value="B">B 班：現代科技與生活 - 週五班晚34</option><option value="C">C 班：生成式AI與創意應用 - 週四班12</option><option value="D">D 班：生成式AI與創意應用 - 週四班34</option><option value="E">E 班：創意與創造 - 週三班12</option><option value="F">F 班：創意與創造 - 週三班34</option><option value="G">G 班：創意與創造 - 週一班78</option></select><label>簽到類型</label>
 <select id="checkType"><option value="checkin">簽到（上課）</option><option value="checkout">簽退（下課）</option></select>
 <p class="muted">簽到時間：由老師啟動與關閉，不自動結束。</p>
-<button class="btn btn-gray" onclick="startNewClass()">🔄 重新開始新一堂課（清除舊資料）</button><p class="muted">上課前先按這個，會清掉測試的 2 筆資料，再按「開始簽到」就是全新的名單。</p><button class="btn btn-primary" id="startBtn" onclick="startSession()">開始簽到</button>
+<button class="btn btn-gray" onclick="startNewClass()">🔄 重新開始新一堂課（清除舊資料）</button><p class="muted">上課前先按這個，會清掉測試的 2 筆資料，再按「開始簽到」就是全新的名單。</p><button class="btn btn-primary" id="startBtn" onclick="startSession()">開始簽到（或簽退）</button>
 <button class="btn btn-gray hidden" id="stopBtn" onclick="stopSession()">結束簽到</button>
 <div id="qrArea" class="hidden">
 <div class="center"><div class="big" id="qrTitle">請掃描簽到</div><p id="qrCountdown">QR-Code 每 10 秒自動更新 · 剩餘 10 秒</p><div id="qrcode"></div>
