@@ -282,9 +282,10 @@ function doCheckin(){
  const params=new URLSearchParams(window.location.search);
  const type=params.get('k')||document.getElementById('checkType').value;
  const email=id+'';
- // 防重複
- // 大門打開：同一個人重複掃，不擋，讓他進來，老師下課再刪重複的，避免學生被記曠課
- // 但是同一支手機幫不同人簽，還是要擋（防代簽），那個擋在上面還留著
+ // 防重複：改回以前的功能
+ // 同一個人、同一個場次、同一種類型，已經簽過就擋，手機會顯示「你已經簽到過了」
+ var _curSess = new URLSearchParams(window.location.search).get('s') || 'NO_SESSION';
+ if(records.find(function(r){ return String(r.id)===String(id) && r.type===type0 && (String(r.session||'')===String(_curSess) || !r.session); })){ msg.innerHTML='<div class="error">你已經簽到過了，無需重複簽到</div>'; return; }
  // 計算遲到：開始簽到後超過 10 分鐘才簽到，算遲到（簽退不算遲到）
  const stParam = new URLSearchParams(window.location.search).get('st');
  const startMs = stParam ? parseInt(stParam) : Date.now();
@@ -292,7 +293,9 @@ function doCheckin(){
  let status = '準時';
  if(type==='checkin' && diffMin > LATE_MINUTES) status='遲到';
  const rec={id:id,name:finalName,email:email,type:type,time:new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}),course:currentClassName,room:'',teacher:'楊老師',deviceId:deviceId,deviceLabel:deviceLabel,session:currentSession};
- // 大門打開：同一個人重複，不擋，直接寫進去
+ // 同一個人重複，第二道擋：避免一直按一直寫進去
+ var _dup2 = records.some(function(r){ return String(r.id)===String(rec.id) && r.type===rec.type && String(r.course)===String(rec.course) && String(r.session||'')===String(rec.session||''); });
+ if(_dup2){ msg.innerHTML='<div class="error">你已經簽到過了，無需重複簽到</div>'; return; }
  // 檢查通過才寫到 Google 試算表，之前是還沒檢查就先寫了，所以雲端會多出 4 筆，這次修好了
  if(USE_GAS){
    fetch(GAS_URL, {method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify(rec)}).catch(()=>{});
@@ -347,9 +350,11 @@ function renderList(){
  const area=document.getElementById('listArea');
  // 只顯示「今天 + 目前這個班」：舊班舊天的不要混進來
  var _today=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Taipei'}));
- var _y=_today.getFullYear(), _m=String(_today.getMonth()+1).padStart(2,'0'), _d=String(_today.getDate()).padStart(2,'0');
- var _todaySlash=_y+'/'+_m+'/'+_d, _todayDash=_y+'-'+_m+'-'+_d;
- var _todayRecords=records.filter(function(r){ var _c=String(r.course||''); var _t=String(r.time||''); var _isToday=_t.indexOf(_todaySlash)>-1 || _t.indexOf(_todayDash)>-1; var _isClass=_c===String(currentClassName||''); return _isToday && _isClass; });
+ var _y=_today.getFullYear(), _m=_today.getMonth()+1, _d=_today.getDate();
+ var _m2=String(_m).padStart(2,'0'), _d2=String(_d).padStart(2,'0');
+ // 要同時比「有補零」和「沒補零」：2026/12/08 和 2026/12/8 都要算今天，不然 12/8 會被當成舊資料藏起來
+ var _todayList=[_y+'/'+_m2+'/'+_d2, _y+'/'+_m+'/'+_d, _y+'-'+_m2+'-'+_d2, _y+'-'+_m+'-'+_d];
+ var _todayRecords=records.filter(function(r){ var _c=String(r.course||''); var _t=String(r.time||''); var _isToday=false; _todayList.forEach(function(_ts){ if(_t.indexOf(_ts)>-1) _isToday=true; }); var _isClass=_c===String(currentClassName||''); return _isToday && _isClass; });
  // 螢幕去重：同一個人掃 3 次，試算表有 3 筆，螢幕只顯示 1 筆
  var _seenDisplay={}; var displayRecords=[];
  _todayRecords.forEach(function(r){ var k=String(r.id)+'|'+String(r.type)+'|'+String(r.course||''); if(!_seenDisplay[k]){ _seenDisplay[k]=true; displayRecords.push(r); } });
