@@ -55,7 +55,7 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
 <label>請選擇班級（一定要先選，學生掃的 QR-Code 才會是這個班的）</label><select id="classSelect" onchange="setClass(this.value)"><option value="A">A 班：化學 - 週五班89</option><option value="B">B 班：現代科技與生活 - 週五班晚34</option><option value="C">C 班：生成式AI與創意應用 - 週四班12</option><option value="D">D 班：生成式AI與創意應用 - 週四班34</option><option value="E">E 班：創意與創造 - 週三班12</option><option value="F">F 班：創意與創造 - 週三班34</option><option value="G">G 班：創意與創造 - 週一班78</option></select><label>簽到類型</label>
 <select id="checkType"><option value="checkin">簽到（上課）</option><option value="checkout">簽退（下課）</option></select>
 <p class="muted">簽到時間：由老師啟動與關閉，不自動結束。</p>
-<button class="btn btn-gray" onclick="startNewClass()">🔄 重新開始新一堂課（清除舊資料）</button><p class="muted">上課前先按這個，會清掉測試的 2 筆資料，再按「開始簽到」就是全新的名單。</p><button class="btn btn-primary" id="startBtn" onclick="startSession()">開始簽到</button>
+<button class="btn btn-gray" onclick="startNewClass()">🔄 重新開始新一堂課（清除舊資料）</button><p class="muted">上課前先按這個，會清掉測試的 2 筆資料，再按「開始簽到」就是全新的名單。</p><button class="btn btn-primary" id="startBtn" onclick="startSession()">開始簽到（或簽退）</button>
 <button class="btn btn-gray hidden" id="stopBtn" onclick="stopSession()">結束簽到</button>
 <div id="qrArea" class="hidden">
 <div class="center"><div class="big" id="qrTitle">請掃描簽到</div><p id="qrCountdown">QR-Code 每 10 秒自動更新 · 剩餘 10 秒</p><div id="qrcode"></div>
@@ -283,8 +283,8 @@ function doCheckin(){
  const type=params.get('k')||document.getElementById('checkType').value;
  const email=id+'';
  // 防重複
- const curSess2 = new URLSearchParams(window.location.search).get('s') || 'NO_SESSION';
- if(records.find(r=>r.id===id && r.type===type && (r.session===curSess2 || !r.session))){ msg.innerHTML='<div class="error">你已經簽到過了，無需重複簽到</div>'; return; }
+ // 大門打開：同一個人重複掃，不擋，讓他進來，老師下課再刪重複的，避免學生被記曠課
+ // 但是同一支手機幫不同人簽，還是要擋（防代簽），那個擋在上面還留著
  // 計算遲到：開始簽到後超過 10 分鐘才簽到，算遲到（簽退不算遲到）
  const stParam = new URLSearchParams(window.location.search).get('st');
  const startMs = stParam ? parseInt(stParam) : Date.now();
@@ -292,10 +292,7 @@ function doCheckin(){
  let status = '準時';
  if(type==='checkin' && diffMin > LATE_MINUTES) status='遲到';
  const rec={id:id,name:finalName,email:email,type:type,time:new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}),course:currentClassName,room:'',teacher:'楊老師',deviceId:deviceId,deviceLabel:deviceLabel,session:currentSession};
- // 防重複：只擋「同一場次」同一人重複簽，同一個人換一堂課（老師按了重新開始）就不擋
- // 老師按「重新開始新一堂課」會產生新的 session，學生手機裡舊的 session 不算重複
- var _dup = records.some(function(r){ return String(r.id)===String(rec.id) && r.type===rec.type && String(r.course)===String(rec.course) && String(r.session||'')===String(rec.session||''); });
- if(_dup){ alert('你已經簽到過了，不用再簽一次！'); return; }
+ // 大門打開：同一個人重複，不擋，直接寫進去
  // 檢查通過才寫到 Google 試算表，之前是還沒檢查就先寫了，所以雲端會多出 4 筆，這次修好了
  if(USE_GAS){
    fetch(GAS_URL, {method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify(rec)}).catch(()=>{});
@@ -320,45 +317,57 @@ function syncFromSheet(){
   fetch(GAS_URL+'?action=list').then(r=>r.json()).then(data=>{
     if(Array.isArray(data)){
       // 合併，不是覆蓋：試算表還沒寫進去的那筆，會被覆蓋掉不見，這就是上次學生不見的原因
-      var key = function(x){ return (x.course||'')+'|'+(x.id||'')+'|'+(x.type||'')+'|'+(x.session||String(x.time||'').substring(0,10)); };
+      var key = function(x){ var day=String(x.time||'').substring(0,10); return (x.course||'')+'|'+(x.id||'')+'|'+(x.type||'')+'|'+day; };
       var seen = {};
       records.forEach(function(x){ seen[key(x)] = true; });
       var added = 0;
+      var sheetKeys = {};
       data.forEach(function(x){
-        // 試算表回來的 type 是 checkout/checkin 或 簽退/簽到，要統一
         if(x.type==='簽退') x.type='checkout';
         if(x.time && String(x.time).indexOf('T')>-1){ try{ var d=new Date(x.time); x.time = d.toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}); }catch(e){} }
         if(x.type==='簽到') x.type='checkin';
+        sheetKeys[key(x)] = true;
         if(!seen[key(x)]){ records.push(x); seen[key(x)]=true; added++; }
       });
+      // 雙向同步：本機有、試算表沒有的，要補推回試算表，不然學生手機沒寫進去的就會漏掉
+      var pushed = 0;
+      records.forEach(function(r){
+        if(!sheetKeys[key(r)] && USE_GAS){
+          fetch(GAS_URL, {method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify(r)}).catch(()=>{});
+          sheetKeys[key(r)] = true; pushed++;
+        }
+      });
       localStorage.setItem('chem_records', JSON.stringify(records)); renderList();
-      alert('已同步，試算表 '+data.length+' 筆，本機共 '+records.length+' 筆（已保留還沒寫進試算表的那幾筆，不會再不見）');
+      alert('已同步，試算表 '+data.length+' 筆，本機共 '+records.length+' 筆，補推 '+pushed+' 筆到試算表（簽退時未到名單已改成簽退也算已到）');
     } else alert('試算表目前尚無資料');
   }).catch(()=>alert('同步失敗，請檢查 GAS 網址與佈署權限是否為「所有人」'));
 }
 
 function renderList(){
  const area=document.getElementById('listArea');
- document.getElementById('countLabel').textContent='（'+records.length+' 人）';
+ // 螢幕顯示去重：同一個人掃 2 次、3 次，試算表有 3 筆，但螢幕上只顯示 1 筆（取第一筆）
+ var _seenDisplay={}; var displayRecords=[];
+ records.forEach(function(r){ var k=String(r.id)+'|'+String(r.type)+'|'+String(r.course||''); if(!_seenDisplay[k]){ _seenDisplay[k]=true; displayRecords.push(r); } });
+ document.getElementById('countLabel').textContent='（'+displayRecords.length+' 人）';
  if(!records.length){ area.innerHTML='<p class="muted">尚未有簽到資料</p>'; return; }
- // 檢查是否有同一裝置簽多人
- const deviceCounts={}; records.forEach(r=>{ if(r.deviceId) deviceCounts[r.deviceId]=(deviceCounts[r.deviceId]||0)+1; });
+ // 檢查是否有同一裝置簽多人：要算「不同學號」，不是算筆數，不然同一個人掃 3 次會被誤會成代簽
+ const deviceCounts={}; var _devSeen={}; records.forEach(r=>{ if(r.deviceId){ var dk=String(r.deviceId)+'|'+String(r.id); if(!_devSeen[dk]){ _devSeen[dk]=true; deviceCounts[r.deviceId]=(deviceCounts[r.deviceId]||0)+1; } } });
  const dupDevices = Object.keys(deviceCounts).filter(k=>deviceCounts[k]>1);
  let warn='';
  if(dupDevices.length){ warn='<p style="color:#b00;background:#ffecec;padding:8px;border-radius:8px">⚠️ 發現疑似代簽：有 '+dupDevices.length+' 台裝置簽了多人，請現場抽查。</p>'; }
  let h=warn+'<table><tr><th>學號</th><th>姓名</th><th>類型</th><th>狀態</th><th>時間</th><th>裝置</th></tr>';
- records.forEach(r=>{ const dup = r.deviceId && deviceCounts[r.deviceId]>1 ? ' <span style="color:#fff;background:#d00;padding:2px 6px;border-radius:10px;font-size:11px">疑似代簽</span>' : ''; const stBadge = r.status==='遲到' ? '<span style="color:#fff;background:#d00;padding:2px 6px;border-radius:10px;font-size:11px">遲到</span>' : '<span style="color:#0a6;background:#e8f8ef;padding:2px 6px;border-radius:10px;font-size:11px">準時</span>';
+ displayRecords.forEach(r=>{ const dup = r.deviceId && deviceCounts[r.deviceId]>1 ? ' <span style="color:#fff;background:#d00;padding:2px 6px;border-radius:10px;font-size:11px">疑似代簽</span>' : ''; const stBadge = r.status==='遲到' ? '<span style="color:#fff;background:#d00;padding:2px 6px;border-radius:10px;font-size:11px">遲到</span>' : '<span style="color:#0a6;background:#e8f8ef;padding:2px 6px;border-radius:10px;font-size:11px">準時</span>';
  h+='<tr><td>'+r.id+'</td><td>'+r.name+'</td><td>'+(r.type==='checkin'?'簽到':'簽退')+'</td><td>'+stBadge+'</td><td>'+r.time+'</td><td>'+(r.deviceLabel||r.deviceId||'-')+dup+'</td></tr>'; });
  h+='</table>'; // area 已在上方設定含未到名單
  // 未到名單：用全班名單扣掉已簽到
- const signedIds = new Set(records.filter(r=>r.type==='checkin').map(r=>String(r.id)));
+ const signedIds = new Set(records.map(r=>String(r.id))); // 簽到或簽退都算已到，不然簽退時會顯示全部沒到
  const absent = Object.entries(getCurrentRoster()).filter(([id])=>!signedIds.has(String(id)));
  let absentHtml = '<div style="background:#fff7e6;border:1px solid #f0d48a;padding:12px;border-radius:10px;margin-top:12px"><b>未到名單（'+absent.length+' / '+Object.keys(getCurrentRoster()).length || '?'+' 人未到）</b><br>';
  if(absent.length===0) absentHtml += '全部到齊！';
  else absentHtml += absent.map(([id,name])=> id+' '+name).join('、');
  absentHtml += '</div>';
  area.innerHTML = h+'</table>' + absentHtml;
- const csv = '課程,學號,姓名,類型,時間,裝置,狀態\n' + records.map(r=>[(r.course||currentClassName||'').replace(/,/g,' '),r.id||'',(r.name||'').replace(/,/g,' '),r.type==='checkin'?'簽到':'簽退',(r.time||'').replace(/,/g,' '),(r.deviceLabel||r.deviceId||'').replace(/,/g,' '),r.status||'準時'].join(',')).join('\n');
+ const csv = '課程,學號,姓名,類型,時間,裝置,狀態\n' + displayRecords.map(r=>[(r.course||currentClassName||'').replace(/,/g,' '),r.id||'',(r.name||'').replace(/,/g,' '),r.type==='checkin'?'簽到':'簽退',(r.time||'').replace(/,/g,' '),(r.deviceLabel||r.deviceId||'').replace(/,/g,' '),r.status||'準時'].join(',')).join('\n');
  document.getElementById('csvPreview').textContent=csv;
 }
 function exportCSV(){
