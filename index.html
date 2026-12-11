@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>楊老師點名系統 - v14</title>
+<title>楊老師點名系統 - v15</title>
 <style>
 *{box-sizing:border-box} body{font-family:-apple-system,"Microsoft JhengHei",sans-serif;margin:0;background:#f3f0ff;color:#222}
 header{background:#5b3fd6;color:#fff;padding:16px;text-align:center}
@@ -46,7 +46,7 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
 <p style="margin:8px 0 0;font-size:13px;"><a href="#" onclick="try{var u=new URL(window.location.href);u.search='';u.hash='';window.location.href=u.toString();}catch(e){window.location.reload();}return false;" style="color:#5b3fd6;">我是老師但一直進不去？點這裡回到乾淨的老師端連結，再輸入一次</a></p>
   </div>
 </div>
-<header><h1>楊老師 · 7 班通用點名系統 v14</h1><p>學號為 5 至 10 碼數字 · 一張表同時看簽到 + 簽退</p></header>
+<header><h1>楊老師 · 7 班通用點名系統 v15</h1><p>學號為 5 至 10 碼數字 · 一張表同時看簽到 + 簽退</p></header>
 <div class="wrap">
 <div class="tabs"><button id="tabTeacher" class="active" onclick="showTab('teacher')">老師端</button><button id="tabStudent" onclick="showTab('student')">學生端</button></div>
 <div id="teacherView">
@@ -279,12 +279,12 @@ function renderList(){
   const inCount=rows.filter(r=>r.checkin).length;const outCount=rows.filter(r=>r.checkout).length;
   const absent=rows.filter(r=>!r.checkin);const notOut=rows.filter(r=>r.checkin&&!r.checkout);
   document.getElementById('countLabel').textContent='（全班 '+total+' 人 · 已簽到 '+inCount+' 人 · 已簽退 '+outCount+' 人）';
-  if(sum)sum.innerHTML='<div class="warn"><b>今天 '+currentClassName+'</b>：未到 '+absent.length+' 人（沒簽到） · 有簽到、還沒簽退 '+notOut.length+' 人 · 全部完成 '+rows.filter(r=>r.checkin&&r.checkout).length+' 人<br><span class="muted">簽退未到只算「有簽到、沒簽退」，沒簽到的人不會出現在簽退未到裡，您不用憑記憶補登。</span></div>';
+  if(sum)sum.innerHTML='<div class="warn"><b>今天 '+currentClassName+'</b>：未到課 '+rows.filter(r=>!r.checkin&&!r.checkout).length+' 人 · 簽到、未簽退 '+notOut.length+' 人 · 到課 '+rows.filter(r=>r.checkin&&r.checkout).length+' 人 · 未簽到、已退 '+rows.filter(r=>!r.checkin&&r.checkout).length+' 人<br><span class="muted">簽退未到只算「有簽到、沒簽退」，沒簽到的人不會出現在簽退未到裡，您不用憑記憶補登。</span></div>';
   let h='<table><tr><th>學號</th><th>姓名</th><th>簽到</th><th>補簽到</th><th>簽退</th><th>補簽退</th><th>狀態</th></tr>';
   rows.forEach(r=>{
     const ci=r.checkin?('✅ '+r.checkin.time+'<br><span class="muted">'+(r.checkin.status||'準時')+(r.checkin.deviceLabel==='老師補登'?' · 老師補登':'')+'</span>'):'<span style="color:#b00">❌ 未簽到</span>';
     const co=r.checkout?('✅ '+r.checkout.time+'<br><span class="muted">'+(r.checkout.deviceLabel==='老師補登'?'老師補登':'')+'</span>'):(r.checkin?'<span style="color:#e67e00">⏳ 尚未簽退</span>':'<span class="muted">—</span>');
-    let st='';if(!r.checkin)st='<span style="color:#fff;background:#d00;padding:2px 6px;border-radius:10px;font-size:11px">未到</span>';else if(!r.checkout)st='<span style="color:#fff;background:#e67e00;padding:2px 6px;border-radius:10px;font-size:11px">已到、未簽退</span>';else st='<span style="color:#0a6;background:#e8f8ef;padding:2px 6px;border-radius:10px;font-size:11px">已完成</span>';
+    let st='';if(r.checkin&&r.checkout)st='<span style="color:#0a6;background:#e8f8ef;padding:2px 6px;border-radius:10px;font-size:11px">到課</span>';else if(!r.checkin&&!r.checkout)st='<span style="color:#fff;background:#d00;padding:2px 6px;border-radius:10px;font-size:11px">未到課</span>';else if(r.checkin&&!r.checkout)st='<span style="color:#fff;background:#e67e00;padding:2px 6px;border-radius:10px;font-size:11px">簽到、未簽退</span>';else st='<span style="color:#fff;background:#7b3fd6;padding:2px 6px;border-radius:10px;font-size:11px">未簽到、已退</span>';
     // 代簽檢查：同一裝置今天簽了多人
     const devs={};if(r.checkin&&r.checkin.deviceId&&r.checkin.deviceId!=='TEACHER')devs[r.checkin.deviceId]=1;
     h+='<tr><td>'+r.id+'</td><td>'+r.name+'</td><td>'+ci+'</td><td>'+(!r.checkin?'<button class="btn-small" style="background:#7c3aed;color:#fff;border:none;padding:6px 10px;border-radius:8px;" onclick="manualMark(\''+r.id+'\',\'checkin\')">補簽到</button>':'<span class="muted">—</span>')+'</td><td>'+co+'</td><td>'+((!r.checkout)?'<button class="btn-small" style="background:#e67e00;color:#fff;border:none;padding:6px 10px;border-radius:8px;" onclick="manualMark(\''+r.id+'\',\'checkout\')">補簽退</button>':'<span class="muted">—</span>')+'</td><td>'+st+'</td></tr>';
