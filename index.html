@@ -39,7 +39,8 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
     <button onclick="checkTeacherPin()" style="width:100%;margin-top:12px;padding:14px;font-size:18px;background:#6c5ce7;color:#fff;border:none;border-radius:10px;">確認進入老師端</button>
     <p id="pinError" style="color:#c00;margin:10px 0 0;display:none;">密碼錯誤，請再試一次</p>
     <p style="color:#999;font-size:13px;margin:12px 0 0;">學生請按瀏覽器返回，或掃 QR-Code 進入學生端，不用輸入老師密碼</p>
-<p style="margin:10px 0 0;"><a href="#" onclick="try{const u=new URL(window.location.href);u.search='';u.hash='';window.location.href=u.toString();}catch(e){window.location.reload();}return false;" style="color:#5b3fd6;font-size:13px;">我是老師但進不去？點這裡回到乾淨的老師端連結，再輸入密碼</a></p>
+<p style="margin:10px 0 0;font-size:13px;"><a href="#" onclick="var x=prompt('請輸入老師端密碼（6 碼）：');if(x!==null){x=String(x).replace(/\s/g,'');if(x===TEACHER_PIN){document.getElementById('pinOverlay').style.display='none';document.getElementById('teacherView').classList.remove('hidden');document.getElementById('studentView').classList.add('hidden');}else{alert('密碼不對，請再試一次');}}return false;" style="color:#5b3fd6;">密碼框按了沒反應？點這裡用另一種方式輸入</a></p>
+<p style="margin:8px 0 0;font-size:13px;"><a href="#" onclick="try{var u=new URL(window.location.href);u.search='';u.hash='';window.location.href=u.toString();}catch(e){window.location.reload();}return false;" style="color:#5b3fd6;">我是老師但一直進不去？點這裡回到乾淨的老師端連結，再輸入一次</a></p>
   </div>
 </div>
 <header><h1>楊老師 · 7 班通用點名系統 v10.1</h1><p>學號為 5 至 10 碼數字 · 一張表同時看簽到 + 簽退</p></header>
@@ -48,6 +49,7 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
 <div id="teacherView">
 <div class="card">
 <h2>老師端 - 楊老師</h2>
+<p style="font-size:13px;color:#888;margin:0 0 10px;">要測試學生掃碼長什麼樣？<a href="#" onclick="var u=buildStudentUrl();window.open(u,'_blank');return false;" style="color:#5b3fd6;">點這裡另開分頁預覽學生畫面</a>（不用切換，不會把老師端弄丟）</p>
 <p class="muted">請先選擇班級，再按「開始簽到」。選哪個班，QR-Code 就是哪個班的。開始後班級會鎖定，避免 QR 是 A 班、畫面看 B 班。</p>
 <p>班級：<b id="classLabel">請先選擇班級</b> · 狀態：<b id="sessionStatus">尚未開始</b></p>
 <label>請選擇班級（一定要先選，學生掃的 QR-Code 才會是這個班的）</label>
@@ -138,10 +140,10 @@ function setClass(cls){
 }
 function onTypeChange(){renderList();}
 function lockClass(v){classLocked=v;const s=document.getElementById('classSelect');if(s){s.disabled=v;s.classList.toggle('locked',v);}const t=document.getElementById('checkType');if(t)t.disabled=v;}
-window.addEventListener('load',function(){const p=new URLSearchParams(window.location.search);if(p.get('mode')==='student'){const o=document.getElementById('pinOverlay');if(o)o.style.display='none';}else{const o2=document.getElementById('pinOverlay');if(o2)o2.style.display='flex';const tv=document.getElementById('teacherView');if(tv)tv.classList.add('hidden');}});
-function checkTeacherPin(){const raw=document.getElementById('pinInput').value||'';const v=raw.replace(/\s/g,'').replace(/[０-９]/g,function(c){return String('０１２３４５６７８９'.indexOf(c));});if(v===TEACHER_PIN){isStudentMode=false;try{const u=new URL(window.location.href);u.searchParams.delete('mode');u.searchParams.delete('s');u.searchParams.delete('k');u.searchParams.delete('cls');history.replaceState(null,'',u.toString());}catch(e){}document.getElementById('pinOverlay').style.display='none';document.getElementById('teacherView').classList.remove('hidden');document.getElementById('studentView').classList.add('hidden');const tt=document.getElementById('tabTeacher');if(tt){tt.style.display='';tt.classList.add('active');}const ts=document.getElementById('tabStudent');if(ts)ts.classList.remove('active');}else{const e=document.getElementById('pinError');if(e){e.style.display='block';e.textContent='密碼錯誤，請再試一次';}document.getElementById('pinInput').value='';document.getElementById('pinInput').focus();}}
+window.addEventListener('load',function(){const p=new URLSearchParams(window.location.search);if(p.get('mode')==='student'){const o=document.getElementById('pinOverlay');if(o)o.style.display='none';}else{const o2=document.getElementById('pinOverlay');if(o2)o2.style.display='flex';const _ts=document.getElementById('tabStudent');if(_ts)_ts.style.display='none';const tv=document.getElementById('teacherView');if(tv)tv.classList.add('hidden');}});
+function checkTeacherPin(){var raw=document.getElementById('pinInput').value||'';var v=raw.replace(/[\s\u00a0\u3000]/g,'').replace(/[０-９]/g,function(c){return String('０１２３４５６７８９'.indexOf(c));});if(v===TEACHER_PIN){isStudentMode=false;try{var u=new URL(window.location.href);u.searchParams.delete('mode');u.searchParams.delete('s');u.searchParams.delete('k');u.searchParams.delete('cls');history.replaceState(null,'',u.toString());}catch(e){}document.getElementById('pinOverlay').style.display='none';document.getElementById('teacherView').classList.remove('hidden');document.getElementById('studentView').classList.add('hidden');var tt=document.getElementById('tabTeacher');if(tt){tt.style.display='';tt.textContent='老師端';tt.classList.add('active');}var ts=document.getElementById('tabStudent');if(ts){ts.style.display='none';ts.classList.remove('active');}}else{var e=document.getElementById('pinError');if(e){e.style.display='block';e.textContent='密碼不對，您剛剛輸入了 '+v.length+' 碼（正確是 6 碼）。請把輸入框清空，重新慢慢輸入一次。';}document.getElementById('pinInput').value='';document.getElementById('pinInput').focus();}}
 function showTab(t){
- if(t==='teacher'){const pin=prompt('請輸入老師端密碼（6 碼）：');if(pin===null)return;if(String(pin).trim()!==TEACHER_PIN){alert('密碼錯誤，無法進入老師端');return;}isStudentMode=false;try{const u=new URL(window.location.href);u.searchParams.delete('mode');history.replaceState(null,'',u.toString());}catch(e){}}
+ if(t==='teacher'){var pin=prompt('請輸入老師端密碼（6 碼）：');if(pin===null)return;pin=String(pin).replace(/[\s\u00a0\u3000]/g,'').replace(/[０-９]/g,function(c){return String('０１２３４５６７８９'.indexOf(c));});if(pin!==TEACHER_PIN){alert('密碼不對，請再試一次');return;}isStudentMode=false;try{var u=new URL(window.location.href);u.searchParams.delete('mode');history.replaceState(null,'',u.toString());}catch(e){}}
  document.getElementById('teacherView').classList.toggle('hidden',t!=='teacher');
  document.getElementById('studentView').classList.toggle('hidden',t!=='student');
  document.getElementById('tabTeacher').classList.toggle('active',t==='teacher');
@@ -185,7 +187,8 @@ async function sendToSheet(rec){
 }
 async function fetchSheetList(){if(!USE_GAS)return [];const r=await fetch(GAS_URL+'?action=list');const d=await r.json();return Array.isArray(d)?d:[];}
 let isSubmitting=false;
-function showRepeatWarn(text){const w=document.getElementById('repeatWarn');if(!w)return;w.classList.remove('hidden');w.innerHTML=text;const b=document.getElementById('checkinBtn');if(b){b.disabled=true;b.textContent='已簽到成功，請不要一直按';}}
+function typeLabel(t){return t==='checkout'?'簽退':'簽到';}
+function showRepeatWarn(text,tt){const w=document.getElementById('repeatWarn');if(!w)return;w.classList.remove('hidden');w.innerHTML=text;const b=document.getElementById('checkinBtn');if(b){b.disabled=true;b.textContent='已'+typeLabel(tt||'checkin')+'成功，請不要一直按';}}
 async function doCheckin(){
  if(isSubmitting){return;}
  const id=document.getElementById('studentId').value.trim();const msg=document.getElementById('studentMsg');msg.innerHTML='';
@@ -197,7 +200,7 @@ async function doCheckin(){
   const last=JSON.parse(localStorage.getItem('chem_last_success')||'null');
   if(last&&String(last.id)===String(id)&&last.type===typeCool&&String(last.session)===String(sessCool)){
     const diffSec=Math.floor((Date.now()-last.ts)/1000);
-    if(diffSec<300){showRepeatWarn('⛔ 您剛剛已經簽到成功了，不要一直按！<br>簽到時間：'+last.time+'<br>一直按只會讓系統更塞，您的簽到已經有記錄了。');return;}
+    if(diffSec<300){showRepeatWarn('✅ 您剛剛已經'+typeLabel(typeCool)+'成功了，不要一直按！<br>'+typeLabel(typeCool)+'時間：'+last.time+'<br>您的'+typeLabel(typeCool)+'已經有記錄了，請把這個畫面給老師看就好。',typeCool);return;}
   }
  }catch(e){}
  if(!validId(id)){msg.innerHTML='<div class="error">學號格式錯誤：必須是 5 至 10 碼數字</div>';return;}
@@ -221,7 +224,7 @@ async function doCheckin(){
  const type=params0.get('k')||document.getElementById('checkType').value;
  const stParam=params0.get('st');const startMs=stParam?parseInt(stParam):Date.now();const diffMin=(Date.now()-startMs)/60000;let status='準時';if(type==='checkin'&&diffMin>LATE_MINUTES)status='遲到';
  const rec={id:String(id),name:finalName,email:String(id),type:type,time:new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}),course:currentClassName,room:'',teacher:'楊老師',deviceId:deviceId,deviceLabel:deviceLabel,session:currentSession,status:status};
- isSubmitting=true;const btn=document.getElementById('checkinBtn');if(btn){btn.disabled=true;btn.textContent='送出中，請稍候…';}
+ isSubmitting=true;const btn=document.getElementById('checkinBtn');if(btn){btn.disabled=true;btn.textContent=typeLabel((new URLSearchParams(window.location.search).get('k')||document.getElementById('checkType').value))+'中，因網路關係，請稍候！';}
  msg.innerHTML='<div class="muted">正在送出，請不要關閉或離開此頁…</div>';
  let ok=true;if(USE_GAS){ok=await sendToSheet(rec);}
  isSubmitting=false;if(btn){btn.disabled=false;btn.textContent='確認簽到 / 簽退';}
@@ -310,7 +313,7 @@ function emailCSV(){const csv=document.getElementById('csvPreview').textContent|
 (function(){
  const p=new URLSearchParams(window.location.search);
  const clsParam=p.get('cls');if(clsParam&&CLASSES[clsParam]){setClass(clsParam);}
- if(p.get('mode')==='student'){isStudentMode=true;const ss=document.getElementById('studentClassSelect');if(ss)ss.disabled=true;const tt=document.getElementById('tabTeacher');if(tt){tt.style.display='';tt.textContent='我是老師 · 進入老師端';}const note=document.createElement('p');note.textContent='學生掃碼模式：老師請按上方「我是老師 · 進入老師端」，輸入密碼就能回到老師端，不用重新開連結。';note.className='muted';note.style.background='#fff7e6';note.style.padding='8px';note.style.borderRadius='8px';document.querySelector('.wrap').prepend(note);showTab('student');const k=p.get('k');if(k)document.getElementById('studentTypeLabel').textContent=k==='checkout'?'簽退':'簽到';document.getElementById('studentClassInfo').textContent='你正在簽到：'+currentClassName+'（QR-Code 已鎖定班級），輸入學號會自動顯示姓名';document.getElementById('studentSessionInfo').textContent='你正在掃碼簽到，場次：'+(p.get('s')||'')+' · 這是新的一堂課，可以用同一支手機重新簽到';}
+ if(p.get('mode')==='student'){isStudentMode=true;const ss=document.getElementById('studentClassSelect');if(ss)ss.disabled=true;const tt=document.getElementById('tabTeacher');if(tt){tt.style.display='';tt.textContent='我是老師 · 進入老師端';}const _ts2=document.getElementById('tabStudent');if(_ts2)_ts2.style.display='none';const note=document.createElement('p');note.textContent='學生掃碼模式：老師請按上方「我是老師 · 進入老師端」，輸入密碼就能回到老師端，不用重新開連結。';note.className='muted';note.style.background='#fff7e6';note.style.padding='8px';note.style.borderRadius='8px';document.querySelector('.wrap').prepend(note);showTab('student');const k=p.get('k');if(k)document.getElementById('studentTypeLabel').textContent=k==='checkout'?'簽退':'簽到';document.getElementById('studentClassInfo').textContent='你正在簽到：'+currentClassName+'（QR-Code 已鎖定班級），輸入學號會自動顯示姓名';document.getElementById('studentSessionInfo').textContent='你正在掃碼簽到，場次：'+(p.get('s')||'')+' · 這是新的一堂課，可以用同一支手機重新簽到';}
  const di=document.getElementById('deviceInfo');if(di)di.textContent='你的裝置：'+getDeviceLabel();renderList();
 })();
 </script>
