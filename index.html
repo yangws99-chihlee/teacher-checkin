@@ -41,7 +41,7 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
     <p style="color:#999;font-size:13px;margin:12px 0 0;">學生請按瀏覽器返回，或掃 QR-Code 進入學生端，不用輸入老師密碼</p>
   </div>
 </div>
-<header><h1>楊老師 · 7 班通用點名系統 v10</h1><p>學號為 5 至 10 碼數字 · 一張表同時看簽到 + 簽退</p></header>
+<header><h1>楊老師 · 7 班通用點名系統 v10.1</h1><p>學號為 5 至 10 碼數字 · 一張表同時看簽到 + 簽退</p></header>
 <div class="wrap">
 <div class="tabs"><button id="tabTeacher" class="active" onclick="showTab('teacher')">老師端</button><button id="tabStudent" onclick="showTab('student')">學生端</button></div>
 <div id="teacherView">
@@ -88,6 +88,7 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
 <input id="studentName" placeholder="輸入學號後自動顯示姓名，若無顯示請手動輸入"><p id="nameHint" class="muted"></p>
 <div id="studentMsg"></div>
 <button class="btn btn-primary" id="checkinBtn" onclick="doCheckin()">確認簽到 / 簽退</button>
+<div id="repeatWarn" class="hidden" style="background:#ffecec;border:2px solid #d00;color:#b00;padding:12px;border-radius:10px;margin-top:12px;text-align:center;font-weight:bold;font-size:16px"></div>
 <div id="studentSuccess" class="hidden"></div>
 </div>
 <div class="card"><p class="muted">掃碼教學：Android 請用內建相機直接掃，距離投影幕 30-50 公分。若相機沒反應，請改用 Google Lens（長按 Home 鍵 → Lens）或直接點老師傳到 Line 群組的連結。</p></div>
@@ -183,8 +184,22 @@ async function sendToSheet(rec){
  return false;
 }
 async function fetchSheetList(){if(!USE_GAS)return [];const r=await fetch(GAS_URL+'?action=list');const d=await r.json();return Array.isArray(d)?d:[];}
+let isSubmitting=false;
+function showRepeatWarn(text){const w=document.getElementById('repeatWarn');if(!w)return;w.classList.remove('hidden');w.innerHTML=text;const b=document.getElementById('checkinBtn');if(b){b.disabled=true;b.textContent='已簽到成功，請不要一直按';}}
 async function doCheckin(){
+ if(isSubmitting){return;}
  const id=document.getElementById('studentId').value.trim();const msg=document.getElementById('studentMsg');msg.innerHTML='';
+ // v10.1 本機冷卻：同一支手機、同一人、同一類型、同一場次，成功後 5 分鐘內再按，直接紅字擋下，不去查試算表、不加重系統負擔
+ try{
+  const paramsCool=new URLSearchParams(window.location.search);
+  const typeCool=paramsCool.get('k')||document.getElementById('checkType').value;
+  const sessCool=paramsCool.get('s')||'NO_SESSION';
+  const last=JSON.parse(localStorage.getItem('chem_last_success')||'null');
+  if(last&&String(last.id)===String(id)&&last.type===typeCool&&String(last.session)===String(sessCool)){
+    const diffSec=Math.floor((Date.now()-last.ts)/1000);
+    if(diffSec<300){showRepeatWarn('⛔ 您剛剛已經簽到成功了，不要一直按！<br>簽到時間：'+last.time+'<br>您的簽到已經有記錄了，請把這個畫面給老師看就好。');return;}
+  }
+ }catch(e){}
  if(!validId(id)){msg.innerHTML='<div class="error">學號格式錯誤：必須是 5 至 10 碼數字</div>';return;}
  const params0=new URLSearchParams(window.location.search);
  const clsFromQR=params0.get('cls');if(params0.get('mode')==='student'&&clsFromQR&&CLASSES[clsFromQR]){currentClass=clsFromQR;currentClassName=CLASSES[clsFromQR].name;}
@@ -206,12 +221,14 @@ async function doCheckin(){
  const type=params0.get('k')||document.getElementById('checkType').value;
  const stParam=params0.get('st');const startMs=stParam?parseInt(stParam):Date.now();const diffMin=(Date.now()-startMs)/60000;let status='準時';if(type==='checkin'&&diffMin>LATE_MINUTES)status='遲到';
  const rec={id:String(id),name:finalName,email:String(id),type:type,time:new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}),course:currentClassName,room:'',teacher:'楊老師',deviceId:deviceId,deviceLabel:deviceLabel,session:currentSession,status:status};
- const btn=document.getElementById('checkinBtn');if(btn){btn.disabled=true;btn.textContent='送出中，請稍候…';}
- msg.innerHTML='<div class="muted">正在送出，請不要關閉或離開此頁…</div>';
+ isSubmitting=true;const btn=document.getElementById('checkinBtn');if(btn){btn.disabled=true;btn.textContent='簽到中，請稍候…';}
+ msg.innerHTML='<div style="background:#eef2ff;border:1px solid #aab;padding:12px;border-radius:10px;text-align:center;font-size:16px">💛 簽到中，因網路關係，請稍候！<br><span style="color:#666;font-size:14px">請不要關閉或離開此頁，正在幫您確認簽到…</span></div>';
  let ok=true;if(USE_GAS){ok=await sendToSheet(rec);}
- if(btn){btn.disabled=false;btn.textContent='確認簽到 / 簽退';}
+ isSubmitting=false;if(btn){btn.disabled=false;btn.textContent='確認簽到 / 簽退';}
  if(!ok){msg.innerHTML='<div class="error">⚠ 簽到尚未成功送出（可能是網路不穩）。請確認網路後，再按一次「確認簽到 / 簽退」。</div>';return;}
  msg.innerHTML='';records.push(rec);localStorage.setItem('chem_records',JSON.stringify(records));
+ try{localStorage.setItem('chem_last_success',JSON.stringify({id:String(id),type:type,session:currentSession,time:rec.time,ts:Date.now()}));}catch(e){}
+ showRepeatWarn('✅ 您剛剛已經簽到成功了，不要一直按！<br>簽到時間：'+rec.time+'<br>您的簽到已經有記錄了，請把這個畫面給老師看就好。');
  const s=document.getElementById('studentSuccess');s.classList.remove('hidden');
  s.innerHTML='<h3>✅ '+(type==='checkin'?'簽到成功':'簽退成功')+'（'+status+'）</h3><p>'+finalName+'（'+id+'）<br>'+currentClassName+' / 楊老師<br>時間：'+rec.time+'</p><p class="muted">已確認寫入試算表。請將此畫面給老師看，或截圖留存。</p>';
  const di=document.getElementById('deviceInfo');if(di)di.textContent='你的裝置：'+getDeviceLabel();renderList();
