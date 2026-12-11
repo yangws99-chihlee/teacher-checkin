@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>楊老師點名系統 - v13</title>
+<title>楊老師點名系統 - v14</title>
 <style>
 *{box-sizing:border-box} body{font-family:-apple-system,"Microsoft JhengHei",sans-serif;margin:0;background:#f3f0ff;color:#222}
 header{background:#5b3fd6;color:#fff;padding:16px;text-align:center}
@@ -46,7 +46,7 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
 <p style="margin:8px 0 0;font-size:13px;"><a href="#" onclick="try{var u=new URL(window.location.href);u.search='';u.hash='';window.location.href=u.toString();}catch(e){window.location.reload();}return false;" style="color:#5b3fd6;">我是老師但一直進不去？點這裡回到乾淨的老師端連結，再輸入一次</a></p>
   </div>
 </div>
-<header><h1>楊老師 · 7 班通用點名系統 v13</h1><p>學號為 5 至 10 碼數字 · 一張表同時看簽到 + 簽退</p></header>
+<header><h1>楊老師 · 7 班通用點名系統 v14</h1><p>學號為 5 至 10 碼數字 · 一張表同時看簽到 + 簽退</p></header>
 <div class="wrap">
 <div class="tabs"><button id="tabTeacher" class="active" onclick="showTab('teacher')">老師端</button><button id="tabStudent" onclick="showTab('student')">學生端</button></div>
 <div id="teacherView">
@@ -59,10 +59,10 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
 <select id="classSelect" onchange="setClass(this.value)"><option value="A">A 班：化學 - 週五班89</option><option value="B">B 班：現代科技與生活 - 週五班晚34</option><option value="C">C 班：生成式AI與創意應用 - 週四班12</option><option value="D">D 班：生成式AI與創意應用 - 週四班34</option><option value="E">E 班：創意與創造 - 週三班12</option><option value="F">F 班：創意與創造 - 週三班34</option><option value="G">G 班：創意與創造 - 週一班78</option></select>
 <label>簽到類型</label>
 <select id="checkType" onchange="onTypeChange()"><option value="checkin">簽到（上課）</option><option value="checkout">簽退（下課）</option></select>
-<p class="muted">簽到時間：由老師啟動與關閉，不自動結束。簽退名單只算「有簽到、沒簽退」的人，沒簽到的人不會出現在簽退未到裡。</p>
+<p class="muted">簽到時間：由老師啟動與關閉，不自動結束。補簽到、補簽退是分開的：手機沒電沒簽到，也能直接補簽退，不用先補簽到。</p>
 <button class="btn btn-gray" onclick="startNewClass()">🔄 重新開始新一堂課（清除舊資料）</button>
 <p class="muted">上課前先按這個，會清掉測試資料，再按「開始簽到」就是全新的名單。</p>
-<button class="btn btn-primary" id="startBtn" onclick="startSession()">開始簽到（或簽退）</button>
+<button class="btn btn-primary" id="startBtn" onclick="startSession()">開始簽到</button>
 <button class="btn btn-gray hidden" id="stopBtn" onclick="stopSession()">結束簽到</button>
 <div id="qrArea" class="hidden">
 <div class="center"><div class="big" id="qrTitle">請掃描簽到</div><p id="qrCountdown">QR-Code 每 10 秒自動更新 · 剩餘 10 秒</p><div id="qrcode"></div>
@@ -141,7 +141,8 @@ function setClass(cls){
   const info=document.getElementById('studentClassInfo'); if(info) info.textContent='你正在簽到：'+currentClassName+'（QR-Code 已鎖定班級），輸入學號會自動顯示姓名';
   renderList();
 }
-function onTypeChange(){renderList();}
+function syncTypeButtons(){const t=document.getElementById('checkType').value;const lb=typeLabel(t);const sb=document.getElementById('startBtn');if(sb)sb.textContent='開始'+lb;const eb=document.getElementById('stopBtn');if(eb)eb.textContent='結束'+lb;const qt=document.getElementById('qrTitle');if(qt&&session)qt.textContent='請掃描'+lb;}
+function onTypeChange(){syncTypeButtons();renderList();}
 function lockClass(v){classLocked=v;const s=document.getElementById('classSelect');if(s){s.disabled=v;s.classList.toggle('locked',v);}const t=document.getElementById('checkType');if(t)t.disabled=v;}
 window.addEventListener('load',function(){const p=new URLSearchParams(window.location.search);if(p.get('mode')==='student'){const o=document.getElementById('pinOverlay');if(o)o.style.display='none';}else{const o2=document.getElementById('pinOverlay');if(o2)o2.style.display='flex';const _ts=document.getElementById('tabStudent');if(_ts)_ts.style.display='none';const tv=document.getElementById('teacherView');if(tv)tv.classList.add('hidden');}});
 function checkTeacherPin(){var raw=document.getElementById('pinInput').value||'';var v=raw.replace(/[\s\u00a0\u3000]/g,'').replace(/[０-９]/g,function(c){return String('０１２３４５６７８９'.indexOf(c));});if(v===TEACHER_PIN){isStudentMode=false;try{var u=new URL(window.location.href);u.searchParams.delete('mode');u.searchParams.delete('s');u.searchParams.delete('k');u.searchParams.delete('cls');history.replaceState(null,'',u.toString());}catch(e){}document.getElementById('pinOverlay').style.display='none';document.getElementById('teacherView').classList.remove('hidden');document.getElementById('studentView').classList.add('hidden');var tt=document.getElementById('tabTeacher');if(tt){tt.style.display='';tt.textContent='老師端';tt.classList.add('active');}var ts=document.getElementById('tabStudent');if(ts){ts.style.display='none';ts.classList.remove('active');}}else{var e=document.getElementById('pinError');if(e){e.style.display='block';e.textContent='密碼不對，您剛剛輸入了 '+v.length+' 碼（正確是 6 碼）。請把輸入框清空，重新慢慢輸入一次。';}document.getElementById('pinInput').value='';document.getElementById('pinInput').focus();}}
@@ -163,16 +164,16 @@ function startSession(){
   token=genToken();countdown=10;lockClass(true);
   document.getElementById('sessionStatus').textContent='進行中 - '+(type==='checkin'?'簽到':'簽退')+' 開始於 '+session.start.toLocaleTimeString()+' · 班級已鎖定：'+currentClassName;
   document.getElementById('qrArea').classList.remove('hidden');document.getElementById('startBtn').classList.add('hidden');document.getElementById('stopBtn').classList.remove('hidden');
-  document.getElementById('qrTitle').textContent=type==='checkin'?'請掃描簽到':'請掃描簽退';
+  document.getElementById('qrTitle').textContent='請掃描'+typeLabel(type);syncTypeButtons();
   renderQR();clearInterval(timer);
   timer=setInterval(()=>{countdown--;document.getElementById('qrCountdown').textContent='QR-Code 每 10 秒自動更新 · 剩餘 '+countdown+' 秒';if(countdown<=0){token=genToken();countdown=10;renderQR();}},1000);
  }catch(err){alert('開始簽到失敗：'+err.message+'，請重新整理頁面再試');}
 }
-function stopSession(){clearInterval(timer);document.getElementById('sessionStatus').textContent='已結束';document.getElementById('qrArea').classList.add('hidden');document.getElementById('startBtn').classList.remove('hidden');document.getElementById('stopBtn').classList.add('hidden');session=null;lockClass(false);alert('已結束簽到，班級已解除鎖定');}
+function stopSession(){clearInterval(timer);document.getElementById('sessionStatus').textContent='已結束';document.getElementById('qrArea').classList.add('hidden');document.getElementById('startBtn').classList.remove('hidden');document.getElementById('stopBtn').classList.add('hidden');session=null;lockClass(false);alert('已結束'+typeLabel(document.getElementById('checkType').value)+'，班級已解除鎖定');}
 function validId(id){return /^\d{5,10}$/.test(id);}
 document.getElementById('studentId').addEventListener('input',e=>{
  const v=e.target.value.trim();const nm=getCurrentRoster()[v];const nameInput=document.getElementById('studentName');const hint=document.getElementById('nameHint');
- if(v.length>=5&&nm){nameInput.value=nm;if(hint){hint.textContent='已找到：'+nm+'，不用再打名字，直接按確認簽到';hint.style.color='#0a9d5c';}}
+ if(v.length>=5&&nm){nameInput.value=nm;if(hint){hint.textContent='已找到：'+nm+'，不用再打名字，直接按確認'+typeLabel((new URLSearchParams(window.location.search).get('k')||document.getElementById('checkType').value));hint.style.color='#0a9d5c';}}
  else if(v.length>=5){nameInput.value='';if(hint){hint.textContent='查無此學號，請確認學號是否正確';hint.style.color='#b00';}}
  else{nameInput.value='';if(hint)hint.textContent='';}
 });
@@ -234,7 +235,7 @@ async function doCheckin(){
  if(!ok){msg.innerHTML='<div class="error">⚠ 簽到尚未成功送出（可能是網路不穩）。請確認網路後，再按一次「確認簽到 / 簽退」。</div>';return;}
  msg.innerHTML='';records.push(rec);localStorage.setItem('chem_records',JSON.stringify(records));
  try{localStorage.setItem('chem_last_success',JSON.stringify({id:String(id),type:type,session:currentSession,time:rec.time,ts:Date.now()}));}catch(e){}
- showRepeatWarn('✅ 您剛剛已經簽到成功了，不要一直按！<br>簽到時間：'+rec.time+'<br>您的簽到已經有記錄了，請把這個畫面給老師看就好。');
+ showRepeatWarn('✅ 您剛剛已經'+typeLabel(type)+'成功了，不要一直按！<br>'+typeLabel(type)+'時間：'+rec.time+'<br>您的'+typeLabel(type)+'已經有記錄了，請把這個畫面給老師看就好。',type);
  const s=document.getElementById('studentSuccess');s.classList.remove('hidden');
  s.innerHTML='<h3>✅ '+(type==='checkin'?'簽到成功':'簽退成功')+'（'+status+'）</h3><p>'+finalName+'（'+id+'）<br>'+currentClassName+' / 楊老師<br>時間：'+rec.time+'</p><p class="muted">已確認寫入試算表。請將此畫面給老師看，或截圖留存。</p>';
  const di=document.getElementById('deviceInfo');if(di)di.textContent='你的裝置：'+getDeviceLabel();renderList();
@@ -286,7 +287,7 @@ function renderList(){
     let st='';if(!r.checkin)st='<span style="color:#fff;background:#d00;padding:2px 6px;border-radius:10px;font-size:11px">未到</span>';else if(!r.checkout)st='<span style="color:#fff;background:#e67e00;padding:2px 6px;border-radius:10px;font-size:11px">已到、未簽退</span>';else st='<span style="color:#0a6;background:#e8f8ef;padding:2px 6px;border-radius:10px;font-size:11px">已完成</span>';
     // 代簽檢查：同一裝置今天簽了多人
     const devs={};if(r.checkin&&r.checkin.deviceId&&r.checkin.deviceId!=='TEACHER')devs[r.checkin.deviceId]=1;
-    h+='<tr><td>'+r.id+'</td><td>'+r.name+'</td><td>'+ci+'</td><td>'+(!r.checkin?'<button class="btn-small" style="background:#7c3aed;color:#fff;border:none;padding:6px 10px;border-radius:8px;" onclick="manualMark(\''+r.id+'\',\'checkin\')">補簽到</button>':'<span class="muted">—</span>')+'</td><td>'+co+'</td><td>'+((r.checkin&&!r.checkout)?'<button class="btn-small" style="background:#e67e00;color:#fff;border:none;padding:6px 10px;border-radius:8px;" onclick="manualMark(\''+r.id+'\',\'checkout\')">補簽退</button>':'<span class="muted">—</span>')+'</td><td>'+st+'</td></tr>';
+    h+='<tr><td>'+r.id+'</td><td>'+r.name+'</td><td>'+ci+'</td><td>'+(!r.checkin?'<button class="btn-small" style="background:#7c3aed;color:#fff;border:none;padding:6px 10px;border-radius:8px;" onclick="manualMark(\''+r.id+'\',\'checkin\')">補簽到</button>':'<span class="muted">—</span>')+'</td><td>'+co+'</td><td>'+((!r.checkout)?'<button class="btn-small" style="background:#e67e00;color:#fff;border:none;padding:6px 10px;border-radius:8px;" onclick="manualMark(\''+r.id+'\',\'checkout\')">補簽退</button>':'<span class="muted">—</span>')+'</td><td>'+st+'</td></tr>';
   });
   h+='</table>';
   // 疑似代簽提醒
@@ -316,7 +317,7 @@ function emailCSV(){const csv=document.getElementById('csvPreview').textContent|
 (function(){
  const p=new URLSearchParams(window.location.search);
  const clsParam=p.get('cls');if(clsParam&&CLASSES[clsParam]){setClass(clsParam);}
- if(p.get('mode')==='student'){isStudentMode=true;const ss=document.getElementById('studentClassSelect');if(ss)ss.disabled=true;const _tabs=document.querySelector('.tabs');if(_tabs)_tabs.style.display='none';const tt=document.getElementById('tabTeacher');if(tt)tt.style.display='none';const _ts2=document.getElementById('tabStudent');if(_ts2)_ts2.style.display='none';showTab('student');const k=p.get('k');if(k)document.getElementById('studentTypeLabel').textContent=k==='checkout'?'簽退':'簽到';document.getElementById('studentClassInfo').textContent='你正在簽到：'+currentClassName+'（QR-Code 已鎖定班級），輸入學號會自動顯示姓名';document.getElementById('studentSessionInfo').textContent='你正在掃碼簽到，場次：'+(p.get('s')||'')+' · 這是新的一堂課，可以用同一支手機重新簽到';}
+ if(p.get('mode')==='student'){isStudentMode=true;const ss=document.getElementById('studentClassSelect');if(ss)ss.disabled=true;const _tabs=document.querySelector('.tabs');if(_tabs)_tabs.style.display='none';const tt=document.getElementById('tabTeacher');if(tt)tt.style.display='none';const _ts2=document.getElementById('tabStudent');if(_ts2)_ts2.style.display='none';showTab('student');const k=p.get('k');const _cb=document.getElementById('checkinBtn');if(_cb&&k)_cb.textContent='確認'+typeLabel(normType(k));if(k)document.getElementById('studentTypeLabel').textContent=k==='checkout'?'簽退':'簽到';document.getElementById('studentClassInfo').textContent='你正在簽到：'+currentClassName+'（QR-Code 已鎖定班級），輸入學號會自動顯示姓名';document.getElementById('studentSessionInfo').textContent='你正在掃碼簽到，場次：'+(p.get('s')||'')+' · 這是新的一堂課，可以用同一支手機重新簽到';}
  const di=document.getElementById('deviceInfo');if(di)di.textContent='你的裝置：'+getDeviceLabel();renderList();
 })();
 </script>
