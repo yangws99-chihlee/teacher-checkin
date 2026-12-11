@@ -53,7 +53,7 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
 <h2>老師端 - 楊老師</h2><p class="muted">請先選擇班級，再按「開始簽到」。選哪個班，QR-Code 就是哪個班的。</p>
 <p>班級：<b id="classLabel">請先選擇班級</b> · 狀態：<b id="sessionStatus">尚未開始</b></p>
 <label>請選擇班級（一定要先選，學生掃的 QR-Code 才會是這個班的）</label><select id="classSelect" onchange="setClass(this.value)"><option value="A">A 班：化學 - 週五班89</option><option value="B">B 班：現代科技與生活 - 週五班晚34</option><option value="C">C 班：生成式AI與創意應用 - 週四班12</option><option value="D">D 班：生成式AI與創意應用 - 週四班34</option><option value="E">E 班：創意與創造 - 週三班12</option><option value="F">F 班：創意與創造 - 週三班34</option><option value="G">G 班：創意與創造 - 週一班78</option></select><label>簽到類型</label>
-<select id="checkType"><option value="checkin">簽到（上課）</option><option value="checkout">簽退（下課）</option></select>
+<select id="checkType" onchange="renderList()"><option value="checkin">簽到（上課）</option><option value="checkout">簽退（下課）</option></select>
 <p class="muted">簽到時間：由老師啟動與關閉，不自動結束。</p>
 <button class="btn btn-gray" onclick="startNewClass()">🔄 重新開始新一堂課（清除舊資料）</button><p class="muted">上課前先按這個，會清掉測試的 2 筆資料，再按「開始簽到」就是全新的名單。</p><button class="btn btn-primary" id="startBtn" onclick="startSession()">開始簽到（或簽退）</button>
 <button class="btn btn-gray hidden" id="stopBtn" onclick="stopSession()">結束簽到</button>
@@ -250,7 +250,14 @@ function getDeviceLabel(){
 // 最多嘗試 3 次，全部失敗才回傳 false（此時畫面不會顯示成功，學生可以再按一次）。
 async function sendToSheet(rec){
   var today = new Date().toLocaleDateString('sv-SE', {timeZone:'Asia/Taipei'}); // 例如 2026-12-11
-  for(var i=0; i<3; i++){
+  var sleep = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
+  // 隨機延遲 0~1.5 秒：全班同時按下時，把請求在時間上攤開，降低瞬間塞車
+  await sleep(Math.random()*1500);
+  for(var i=0; i<4; i++){
+    if(i>0){
+      var m = document.getElementById('studentMsg');
+      if(m) m.innerHTML = '<div class="muted">網路較擁擠，正在自動重試（第 '+i+' 次）…請不要關閉或離開此頁</div>';
+    }
     try{
       var r = await fetch(GAS_URL, {method:'POST', body: JSON.stringify(rec)});
       var t = await r.text();
@@ -263,7 +270,8 @@ async function sendToSheet(rec){
         return String(x.id)===String(rec.id) && x.type===rec.type && String(x.course)===String(rec.course) && String(x.time||'').indexOf(today)===0;
       })) return true;
     }catch(e){}
-    await new Promise(function(res){ setTimeout(res, 1500*(i+1)); });
+    // 重試間隔加入隨機值，避免大家同一秒一起重試
+    await sleep(1500*(i+1) + Math.random()*2000);
   }
   return false;
 }
@@ -354,7 +362,7 @@ function syncFromSheet(){
   fetch(GAS_URL+'?action=list').then(r=>r.json()).then(data=>{
     if(Array.isArray(data)){
       // 合併，不是覆蓋：試算表還沒寫進去的那筆，會被覆蓋掉不見，這就是上次學生不見的原因
-      var key = function(x){ var day=String(x.time||'').substring(0,10); return (x.course||'')+'|'+(x.id||'')+'|'+(x.type||'')+'|'+day; };
+      var key = function(x){ var tt=String(x.time||''); var mm=tt.match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/); var day = mm ? mm[1]+'-'+('0'+mm[2]).slice(-2)+'-'+('0'+mm[3]).slice(-2) : tt.substring(0,10); return (x.course||'')+'|'+(x.id||'')+'|'+(x.type||'')+'|'+day; };
       var seen = {};
       records.forEach(function(x){ seen[key(x)] = true; });
       var added = 0;
@@ -393,24 +401,46 @@ function renderList(){
  document.getElementById('countLabel').textContent='（'+displayRecords.length+' 人）';
  if(!displayRecords.length){ area.innerHTML='<p class="muted">今天這個班尚未有簽到資料（只顯示今天 + 目前這個班）</p>'; var _csv0=document.getElementById('csvPreview'); if(_csv0) _csv0.textContent='課程,學號,姓名,類型,時間,裝置,狀態\n'; return; }
  // 代簽檢查：算不同學號，不是算筆數
- const deviceCounts={}; var _devSeen={}; _todayRecords.forEach(r=>{ if(r.deviceId){ var dk=String(r.deviceId)+'|'+String(r.id); if(!_devSeen[dk]){ _devSeen[dk]=true; deviceCounts[r.deviceId]=(deviceCounts[r.deviceId]||0)+1; } } });
+ const deviceCounts={}; var _devSeen={}; _todayRecords.forEach(r=>{ if(r.deviceId && r.deviceId!=='TEACHER'){ var dk=String(r.deviceId)+'|'+String(r.id); if(!_devSeen[dk]){ _devSeen[dk]=true; deviceCounts[r.deviceId]=(deviceCounts[r.deviceId]||0)+1; } } });
  const dupDevices = Object.keys(deviceCounts).filter(k=>deviceCounts[k]>1);
  let warn='';
  if(dupDevices.length){ warn='<p style="color:#b00;background:#ffecec;padding:8px;border-radius:8px">⚠️ 發現疑似代簽：有 '+dupDevices.length+' 台裝置簽了多人，請現場抽查。</p>'; }
  let h=warn+'<table><tr><th>學號</th><th>姓名</th><th>類型</th><th>狀態</th><th>時間</th><th>裝置</th></tr>';
- displayRecords.forEach(r=>{ const dup = r.deviceId && deviceCounts[r.deviceId]>1 ? ' <span style="color:#fff;background:#d00;padding:2px 6px;border-radius:10px;font-size:11px">疑似代簽</span>' : ''; const stBadge = r.status==='遲到' ? '<span style="color:#fff;background:#d00;padding:2px 6px;border-radius:10px;font-size:11px">遲到</span>' : '<span style="color:#0a6;background:#e8f8ef;padding:2px 6px;border-radius:10px;font-size:11px">準時</span>';
+ displayRecords.forEach(r=>{ const dup = r.deviceId && deviceCounts[r.deviceId]>1 ? ' <span style="color:#fff;background:#d00;padding:2px 6px;border-radius:10px;font-size:11px">疑似代簽</span>' : ''; const stBadge = r.status==='遲到' ? '<span style="color:#fff;background:#d00;padding:2px 6px;border-radius:10px;font-size:11px">遲到</span>' : (r.status==='補登' ? '<span style="color:#fff;background:#e67e00;padding:2px 6px;border-radius:10px;font-size:11px">老師補登</span>' : '<span style="color:#0a6;background:#e8f8ef;padding:2px 6px;border-radius:10px;font-size:11px">準時</span>');
  h+='<tr><td>'+r.id+'</td><td>'+r.name+'</td><td>'+(r.type==='checkin'?'簽到':'簽退')+'</td><td>'+stBadge+'</td><td>'+r.time+'</td><td>'+(r.deviceLabel||r.deviceId||'-')+dup+'</td></tr>'; });
  h+='</table>'; // area 已在上方設定含未到名單
  // 未到名單：用全班名單扣掉已簽到
- const signedIds = new Set(displayRecords.map(r=>String(r.id))); // 簽到或簽退都算已到，不然簽退時會顯示全部沒到
- const absent = Object.entries(getCurrentRoster()).filter(([id])=>!signedIds.has(String(id)));
- let absentHtml = '<div style="background:#fff7e6;border:1px solid #f0d48a;padding:12px;border-radius:10px;margin-top:12px"><b>未到名單（'+absent.length+' / '+Object.keys(getCurrentRoster()).length || '?'+' 人未到）</b><br>';
- if(absent.length===0) absentHtml += '全部到齊！';
- else absentHtml += absent.map(([id,name])=> id+' '+name).join('、');
- absentHtml += '</div>';
+ var _ct=document.getElementById('checkType');
+ var _mode = (_ct && _ct.value==='checkout') ? 'checkout' : 'checkin';
+ var _modeLabel = _mode==='checkout' ? '簽退' : '簽到';
+ // 依老師目前選的類型來算：只看「該類型」有沒有紀錄（有時只簽到、有時只簽退，所以兩者分開計算）
+ const signedIds = new Set(displayRecords.filter(r=>r.type===_mode).map(r=>String(r.id)));
+ const _rosterAll = getCurrentRoster();
+ const absent = Object.entries(_rosterAll).filter(([id])=>!signedIds.has(String(id)));
+ var _btnCss='margin-left:8px;padding:4px 10px;border:0;border-radius:8px;background:#5b3fd6;color:#fff;font-size:13px;cursor:pointer';
+ var _title = _mode==='checkout' ? ('尚未簽退名單（'+absent.length+' 人 / 全班 '+Object.keys(_rosterAll).length+' 人）') : ('未到名單（'+absent.length+' 人未到 / 全班 '+Object.keys(_rosterAll).length+' 人）');
+ let absentHtml = '<div style="background:#fff7e6;border:1px solid #f0d48a;padding:12px;border-radius:10px;margin-top:12px"><b>'+_title+'</b><div style="margin-top:6px">';
+ if(absent.length===0) absentHtml += (_mode==='checkout' ? '全部都已簽退！' : '全部到齊！');
+ else absentHtml += absent.map(([id,name])=> '<div style="padding:5px 0;border-bottom:1px dashed #eee">'+id+' '+name+'<button style="'+_btnCss+'" onclick="manualMark(\''+id+'\',\''+_mode+'\')">補'+_modeLabel+'</button></div>').join('');
+ absentHtml += '</div></div>';
  area.innerHTML = h+'</table>' + absentHtml;
  const csv = '課程,學號,姓名,類型,時間,裝置,狀態\n' + displayRecords.map(r=>[(r.course||currentClassName||'').replace(/,/g,' '),r.id||'',(r.name||'').replace(/,/g,' '),r.type==='checkin'?'簽到':'簽退',(r.time||'').replace(/,/g,' '),(r.deviceLabel||r.deviceId||'').replace(/,/g,' '),r.status||'準時'].join(',')).join('\n');
  document.getElementById('csvPreview').textContent=csv;
+}
+// ===== 老師現場補登（簽到或簽退）：寫進試算表，並標示為「老師補登」以便日後查核 =====
+async function manualMark(id, type){
+  if(isStudentMode){ alert('學生掃碼模式無法補登'); return; }
+  var nm = getCurrentRoster()[id];
+  if(!nm){ alert('名單中查無此學號'); return; }
+  var label = type==='checkout' ? '簽退' : '簽到';
+  if(!confirm('確定幫 '+nm+'（'+id+'）補登「'+label+'」嗎？\n此紀錄會標示為「老師補登」。')) return;
+  var rec={id:String(id),name:nm,email:String(id),type:type,time:new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false}),course:currentClassName,room:'',teacher:'楊老師',deviceId:'TEACHER',deviceLabel:'老師補登',status:'補登',session:(session?session.id:'MANUAL')};
+  var ok = true;
+  if(USE_GAS){ ok = await sendToSheet(rec); }
+  if(!ok){ alert('補登失敗（網路不穩），請再按一次。'); return; }
+  records.push(rec); localStorage.setItem('chem_records', JSON.stringify(records));
+  renderList();
+  alert('已補登：'+nm+'（'+label+'）');
 }
 function exportCSV(){
  const csv=document.getElementById('csvPreview').textContent || '尚無資料';
