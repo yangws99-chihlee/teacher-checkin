@@ -29,6 +29,9 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
 .hidden{display:none} .warn{background:#fff7e6;border:1px solid #f0d48a;padding:10px;border-radius:10px}
 .locked{opacity:.55}
 </style>
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 </head>
 <body>
 <div id="pinOverlay" style="position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;">
@@ -43,7 +46,7 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
 <p style="margin:8px 0 0;font-size:13px;"><a href="#" onclick="try{var u=new URL(window.location.href);u.search='';u.hash='';window.location.href=u.toString();}catch(e){window.location.reload();}return false;" style="color:#5b3fd6;">我是老師但一直進不去？點這裡回到乾淨的老師端連結，再輸入一次</a></p>
   </div>
 </div>
-<header><h1>楊老師 · 7 班通用點名系統 v10.1</h1><p>學號為 5 至 10 碼數字 · 一張表同時看簽到 + 簽退</p></header>
+<header><h1>楊老師 · 7 班通用點名系統 v11</h1><p>學號為 5 至 10 碼數字 · 一張表同時看簽到 + 簽退</p></header>
 <div class="wrap">
 <div class="tabs"><button id="tabTeacher" class="active" onclick="showTab('teacher')">老師端</button><button id="tabStudent" onclick="showTab('student')">學生端</button></div>
 <div id="teacherView">
@@ -143,7 +146,7 @@ function lockClass(v){classLocked=v;const s=document.getElementById('classSelect
 window.addEventListener('load',function(){const p=new URLSearchParams(window.location.search);if(p.get('mode')==='student'){const o=document.getElementById('pinOverlay');if(o)o.style.display='none';}else{const o2=document.getElementById('pinOverlay');if(o2)o2.style.display='flex';const _ts=document.getElementById('tabStudent');if(_ts)_ts.style.display='none';const tv=document.getElementById('teacherView');if(tv)tv.classList.add('hidden');}});
 function checkTeacherPin(){var raw=document.getElementById('pinInput').value||'';var v=raw.replace(/[\s\u00a0\u3000]/g,'').replace(/[０-９]/g,function(c){return String('０１２３４５６７８９'.indexOf(c));});if(v===TEACHER_PIN){isStudentMode=false;try{var u=new URL(window.location.href);u.searchParams.delete('mode');u.searchParams.delete('s');u.searchParams.delete('k');u.searchParams.delete('cls');history.replaceState(null,'',u.toString());}catch(e){}document.getElementById('pinOverlay').style.display='none';document.getElementById('teacherView').classList.remove('hidden');document.getElementById('studentView').classList.add('hidden');var tt=document.getElementById('tabTeacher');if(tt){tt.style.display='';tt.textContent='老師端';tt.classList.add('active');}var ts=document.getElementById('tabStudent');if(ts){ts.style.display='none';ts.classList.remove('active');}}else{var e=document.getElementById('pinError');if(e){e.style.display='block';e.textContent='密碼不對，您剛剛輸入了 '+v.length+' 碼（正確是 6 碼）。請把輸入框清空，重新慢慢輸入一次。';}document.getElementById('pinInput').value='';document.getElementById('pinInput').focus();}}
 function showTab(t){
- if(t==='teacher'){var pin=prompt('請輸入老師端密碼（6 碼）：');if(pin===null)return;pin=String(pin).replace(/[\s\u00a0\u3000]/g,'').replace(/[０-９]/g,function(c){return String('０１２３４５６７８９'.indexOf(c));});if(pin!==TEACHER_PIN){alert('密碼不對，請再試一次');return;}isStudentMode=false;try{var u=new URL(window.location.href);u.searchParams.delete('mode');history.replaceState(null,'',u.toString());}catch(e){}}
+ if(t==='teacher'){var pin=prompt('請輸入老師端密碼（6 碼）：');if(pin===null)return;pin=String(pin).replace(/[\s\u00a0\u3000]/g,'').replace(/[０-９]/g,function(c){return String('０１２３４５６７８９'.indexOf(c));});if(pin!==TEACHER_PIN){alert('密碼不對，請再試一次');return;}isStudentMode=false;try{var u=new URL(window.location.href);u.searchParams.delete('mode');history.replaceState(null,'',u.toString());}catch(e){}var _ts=document.getElementById('tabStudent');if(_ts)_ts.style.display='none';}
  document.getElementById('teacherView').classList.toggle('hidden',t!=='teacher');
  document.getElementById('studentView').classList.toggle('hidden',t!=='student');
  document.getElementById('tabTeacher').classList.toggle('active',t==='teacher');
@@ -192,7 +195,7 @@ function showRepeatWarn(text,tt){const w=document.getElementById('repeatWarn');i
 async function doCheckin(){
  if(isSubmitting){return;}
  const id=document.getElementById('studentId').value.trim();const msg=document.getElementById('studentMsg');msg.innerHTML='';
- // v10.1 本機冷卻：同一支手機、同一人、同一類型、同一場次，成功後 5 分鐘內再按，直接紅字擋下，不去查試算表、不加重系統負擔
+ // v11 本機冷卻：同一支手機、同一人、同一類型、同一場次，成功後 5 分鐘內再按，直接紅字擋下，不去查試算表、不加重系統負擔
  try{
   const paramsCool=new URLSearchParams(window.location.search);
   const typeCool=paramsCool.get('k')||document.getElementById('checkType').value;
