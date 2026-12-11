@@ -244,7 +244,31 @@ function getDeviceLabel(){
  else if(/Mac/i.test(ua)) brand='Mac 電腦';
  return brand + ' · ' + getDeviceId();
 }
-function doCheckin(){
+
+// ===== 送出簽到並「確認真的寫進試算表」才回傳 true =====
+// 做法：先 POST（讀回應是否為 saved）；讀不到回應時，改用 ?action=list 查試算表有沒有這筆；
+// 最多嘗試 3 次，全部失敗才回傳 false（此時畫面不會顯示成功，學生可以再按一次）。
+async function sendToSheet(rec){
+  var today = new Date().toLocaleDateString('sv-SE', {timeZone:'Asia/Taipei'}); // 例如 2026-12-11
+  for(var i=0; i<3; i++){
+    try{
+      var r = await fetch(GAS_URL, {method:'POST', body: JSON.stringify(rec)});
+      var t = await r.text();
+      if(String(t).trim() === 'saved') return true;
+    }catch(e){}
+    try{
+      var r2 = await fetch(GAS_URL + '?action=list');
+      var arr = await r2.json();
+      if(Array.isArray(arr) && arr.some(function(x){
+        return String(x.id)===String(rec.id) && x.type===rec.type && String(x.course)===String(rec.course) && String(x.time||'').indexOf(today)===0;
+      })) return true;
+    }catch(e){}
+    await new Promise(function(res){ setTimeout(res, 1500*(i+1)); });
+  }
+  return false;
+}
+
+async function doCheckin(){
  const id=document.getElementById('studentId').value.trim();
  const name=document.getElementById('studentName').value.trim();
  const msg=document.getElementById('studentMsg'); msg.innerHTML='';
@@ -295,14 +319,25 @@ function doCheckin(){
  // 第二道擋：同一個人重複就擋
  var _dup2 = records.some(function(r){ return String(r.id)===String(rec.id) && r.type===rec.type && String(r.course)===String(rec.course) && String(r.session||'')===String(rec.session||''); });
  if(_dup2){ msg.innerHTML='<div class="error">你已經簽到過了，無需重複簽到</div>'; return; }
- // 檢查通過才寫到 Google 試算表，之前是還沒檢查就先寫了，所以雲端會多出 4 筆，這次修好了
- if(USE_GAS){
-   fetch(GAS_URL, {method:'POST', mode:'no-cors', headers:{'Content-Type':'application/json'}, body: JSON.stringify(rec)}).catch(()=>{});
+
+ // ===== 修正：先確認真的寫進 Google 試算表，才顯示「簽到成功」並記錄在這支手機 =====
+ // （舊版是送出後不等結果就顯示成功，網路不穩時學生會以為簽到成功，但試算表沒有資料）
+ const btn = document.querySelector('button[onclick="doCheckin()"]');
+ if(btn){ btn.disabled = true; btn.textContent = '送出中，請稍候…'; }
+ msg.innerHTML = '<div class="muted">正在送出，請不要關閉或離開此頁…</div>';
+ let ok = true;
+ if(USE_GAS){ ok = await sendToSheet(rec); }
+ if(btn){ btn.disabled = false; btn.textContent = '確認簽到 / 簽退'; }
+ if(!ok){
+   msg.innerHTML = '<div class="error">⚠️ 簽到尚未成功送出（可能是網路不穩）。請確認網路後，再按一次「確認簽到 / 簽退」。</div>';
+   return;
  }
+ msg.innerHTML = '';
  records.push(rec); localStorage.setItem('chem_records', JSON.stringify(records));
  const s=document.getElementById('studentSuccess'); s.classList.remove('hidden');
- s.innerHTML='<h3>✅ '+(type==='checkin'?'簽到成功':'簽退成功')+'（'+status+'）</h3><p>'+name+'（'+id+'）<br>'+currentClassName+' / 楊老師<br>時間：'+rec.time+'</p><p class="muted">請將此畫面給老師看，或截圖留存。</p>';
- const di=document.getElementById('deviceInfo'); if(di) di.textContent='你的裝置：'+getDeviceLabel(); renderList(); alert('簽到成功！已寫入 Google 試算表，老師端按同步即可看到。');
+ s.innerHTML='<h3>✅ '+(type==='checkin'?'簽到成功':'簽退成功')+'（'+status+'）</h3><p>'+finalName+'（'+id+'）<br>'+currentClassName+' / 楊老師<br>時間：'+rec.time+'</p><p class="muted">已確認寫入試算表。請將此畫面給老師看，或截圖留存。</p>';
+ const di=document.getElementById('deviceInfo'); if(di) di.textContent='你的裝置：'+getDeviceLabel();
+ renderList();
 }
 
 
