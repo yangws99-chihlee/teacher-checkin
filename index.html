@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>楊老師點名系統 - v16</title>
+<title>楊老師點名系統 - v17</title>
 <style>
 *{box-sizing:border-box} body{font-family:-apple-system,"Microsoft JhengHei",sans-serif;margin:0;background:#f3f0ff;color:#222}
 header{background:#5b3fd6;color:#fff;padding:16px;text-align:center}
@@ -46,7 +46,7 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
 <p style="margin:8px 0 0;font-size:13px;"><a href="#" onclick="try{var u=new URL(window.location.href);u.search='';u.hash='';window.location.href=u.toString();}catch(e){window.location.reload();}return false;" style="color:#5b3fd6;">我是老師但一直進不去？點這裡回到乾淨的老師端連結，再輸入一次</a></p>
   </div>
 </div>
-<header><h1>楊老師 · 7 班通用點名系統 v16</h1><p>學號為 5 至 10 碼數字 · 一張表同時看簽到 + 簽退</p></header>
+<header><h1>楊老師 · 7 班通用點名系統 v17</h1><p>學號為 5 至 10 碼數字 · 一張表同時看簽到 + 簽退</p></header>
 <div class="wrap">
 <div class="tabs"><button id="tabTeacher" class="active" onclick="showTab('teacher')">老師端</button><button id="tabStudent" onclick="showTab('student')">學生端</button></div>
 <div id="teacherView">
@@ -81,7 +81,7 @@ code{word-break:break-all;background:#f6f6f6;padding:6px 8px;border-radius:6px;d
 <button class="btn btn-green" onclick="emailCSV()">寄到楊老師信箱 yangws99@gm.chihlee.edu.tw</button>
 <button class="btn btn-primary" onclick="copyAbsentList()">📋 複製未到課名單（給學校假況系統）</button>
 <p class="muted">只複製「未簽到、未簽退」的人，不會動到雲端表。貼到學校假況系統前，先在下面預覽核對學號。</p>
-<button class="btn btn-gray" onclick="writeAbsentToSheet()">☁️ 把未到課寫入雲端試算表（每人補一行，狀態＝未到課）</button>
+<button class="btn btn-gray" onclick="writeAbsentToSheet()">☁️ 把未到課寫入雲端試算表（每人補一行，狀態＝未到課）</button><button class="btn btn-gray" onclick="checkAbsentDup()">🔍 檢查雲端未到課有沒有重複</button><p class="muted">按這個會直接去雲端數：每個人重複幾次，會列出來，不會再寫入。</p>
 <p class="muted">按這個才會真的在雲端表多一行：類型＝未到課、狀態＝未到課。已經寫過的不會重複寫。寫入後再到試算表搜尋「未到課」就能看到。</p>
 <pre id="absentPreview" style="white-space:pre-wrap;background:#fff7e6;padding:10px;border-radius:8px;overflow:auto"></pre>
 <pre id="csvPreview" style="white-space:pre-wrap;background:#f9f9f9;padding:10px;border-radius:8px;overflow:auto"></pre>
@@ -317,7 +317,8 @@ async function manualMark(id,type){
 function getAbsentRows(){return buildUnified().filter(r=>!r.checkin&&!r.checkout);}
 function absentCSV(){const now=new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});const rows=getAbsentRows();let csv='課程,學號,姓名,類型,時間,裝置,狀態\n';rows.forEach(r=>{csv+=currentClassName+','+r.id+','+r.name+',未到課,'+now+',老師彙整,未到課\n';});return {csv:csv,rows:rows,now:now};}
 function copyAbsentList(){const d=absentCSV();const el=document.getElementById('absentPreview');if(el)el.textContent=(d.rows.length?('未到課 '+d.rows.length+' 人，已經複製，貼到學校假況系統即可：\n\n'):'這堂課沒有未到課的人。')+d.csv;if(!d.rows.length){alert('這堂課沒有未到課的人，不用登記。');return;}navigator.clipboard.writeText(d.csv).then(()=>alert('已複製未到課 '+d.rows.length+' 人，可以直接貼到學校假況系統。')).catch(()=>alert('複製失敗，請直接圈選下面黃色預覽區複製。'));}
-async function writeAbsentToSheet(){const d=absentCSV();if(!d.rows.length){alert('這堂課沒有未到課的人，不用寫入。');return;}if(!confirm('確定把未到課 '+d.rows.length+' 人寫入雲端試算表嗎？\n每人會多一行：類型＝未到課、狀態＝未到課。\n已經寫過的不會重複寫。'))return;let wrote=0,skipped=0;const today=taiwanToday();for(const r of d.rows){const exists=records.some(x=>normType(x.type)==='未到課'&&String(x.id)===String(r.id)&&normDate(x.time)===today&&normCourse(x.course)===normCourse(currentClassName));if(exists){skipped++;continue;}const rec={id:String(r.id),name:r.name,email:String(r.id),type:'未到課',time:d.now,course:currentClassName,room:'',teacher:'楊老師',deviceId:'TEACHER',deviceLabel:'老師彙整',status:'未到課',session:(session?session.id:'MANUAL')};let ok=true;if(USE_GAS){ok=await sendToSheet(rec);}if(ok){records.push(rec);wrote++;}}localStorage.setItem('chem_records',JSON.stringify(records));renderList();alert('已寫入 '+wrote+' 人，跳過已寫過的 '+skipped+' 人。\n到雲端試算表搜尋「未到課」就能看到，狀態欄會顯示「未到課」。');}
+async function writeAbsentToSheet(){if(window._writingAbsent){alert('正在寫入中，請不要連按，等一下再看結果。');return;}const d=absentCSV();if(!d.rows.length){alert('這堂課沒有未到課的人，不用寫入。');return;}if(!confirm('確定把未到課 '+d.rows.length+' 人寫入雲端試算表嗎？\n每人會多一行：類型＝未到課、狀態＝未到課。\n已經寫過的不會重複寫。'))return;window._writingAbsent=true;try{let sheet=[];try{sheet=await fetchSheetList();}catch(e){}const today=taiwanToday();let wrote=0,skipped=0;for(const r of d.rows){const inSheet=sheet.some(x=>normType(x.type)==='未到課'&&String(x.id)===String(r.id)&&normDate(x.time)===today&&normCourse(x.course)===normCourse(currentClassName));const inLocal=records.some(x=>normType(x.type)==='未到課'&&String(x.id)===String(r.id)&&normDate(x.time)===today&&normCourse(x.course)===normCourse(currentClassName));if(inSheet||inLocal){skipped++;continue;}const rec={id:String(r.id),name:r.name,email:String(r.id),type:'未到課',time:d.now,course:currentClassName,room:'',teacher:'楊老師',deviceId:'TEACHER',deviceLabel:'老師彙整',status:'未到課',session:(session?session.id:'MANUAL')};let ok=true;if(USE_GAS){ok=await sendToSheet(rec);}if(ok){records.push(rec);sheet.push(rec);wrote++;}}localStorage.setItem('chem_records',JSON.stringify(records));renderList();alert('已寫入 '+wrote+' 人，跳過已寫過的 '+skipped+' 人。\n到雲端試算表搜尋「未到課」就能看到，狀態欄會顯示「未到課」。\n如果不小心按了兩次，第二次會因為雲端已經有而全部跳過，不會再重複。');}finally{window._writingAbsent=false;}}
+async function checkAbsentDup(){try{const sheet=await fetchSheetList();const today=taiwanToday();const list=sheet.filter(x=>normType(x.type)==='未到課'&&normDate(x.time)===today&&normCourse(x.course)===normCourse(currentClassName));const cnt={};list.forEach(x=>{cnt[String(x.id)]=(cnt[String(x.id)]||0)+1;});const dups=Object.entries(cnt).filter(([k,v])=>v>1);const el=document.getElementById('absentPreview');const msg='雲端今天 '+currentClassName+'：未到課共 '+list.length+' 行，其中重複 '+dups.length+' 人：\n'+(dups.length?dups.map(([id,v])=>id+'（'+(getCurrentRoster()[id]||'')+'）重複 '+v+' 次').join('\n'):'沒有重複，正常。');if(el)el.textContent=msg;alert(msg);}catch(e){alert('檢查失敗，請確認網路後再按一次。');}}
 function exportCSV(){const csv=document.getElementById('csvPreview').textContent||'尚無資料';const blob=new Blob(['\ufeff'+csv],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=currentClassName+'_簽到.csv';a.click();}
 function copyCSV(){const csv=document.getElementById('csvPreview').textContent;navigator.clipboard.writeText(csv).then(()=>alert('已複製 CSV，可貼到 Line / Email / Excel'));}
 function copyLink(){const url=buildStudentUrl();navigator.clipboard.writeText(url).then(()=>alert('已複製學生簽到連結，可貼到 Line 群組'));}
